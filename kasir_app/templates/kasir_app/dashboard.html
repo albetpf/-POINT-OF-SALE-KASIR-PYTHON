@@ -1,0 +1,237 @@
+{% extends 'kasir_app/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="row gx-4">
+    <div class="col-md-7 col-lg-7">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3">
+            <h2 class="mb-3 mb-md-0">Pilih Produk</h2>
+            <div class="w-100" style="max-width: 300px;">
+                <input type="text" id="searchInput" class="form-control" placeholder="Cari produk...">
+            </div>
+        </div>
+        
+        <div class="product-grid" style="max-height: 75vh; overflow-y: auto; padding-right: 1rem;">
+            <div class="d-flex align-items-center mb-3">
+                <h4 class="mb-0">Minuman</h4>
+                <i class="bi bi-cup-straw fs-4 text-muted ms-2"></i>
+            </div>
+            <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 mb-4">
+                {% for product in minuman_list %}
+                <div class="col product-card-wrapper">
+                    <div class="card h-100 product-card" data-name="{{ product.name|lower }}" onclick="addToCart({{ product.id }}, '{{ product.name }}', '{{ product.price }}')">
+                        <div class="card-body text-center d-flex flex-column justify-content-center p-2">
+                            <h6 class="card-title mb-1">{{ product.name }}</h6>
+                            <p class="card-text text-muted">{{ product.price|floatformat:0|intcomma }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted ms-3">Tidak ada data minuman.</p>
+                {% endfor %}
+            </div>
+
+            <hr>
+
+            <div class="d-flex align-items-center my-3">
+                <h4 class="mb-0">Makanan</h4>
+                <i class="bi bi-egg-fried fs-4 text-muted ms-2"></i>
+            </div>
+            <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
+                 {% for product in makanan_list %}
+                <div class="col product-card-wrapper">
+                    <div class="card h-100 product-card" data-name="{{ product.name|lower }}" onclick="addToCart({{ product.id }}, '{{ product.name }}', '{{ product.price }}')">
+                        <div class="card-body text-center d-flex flex-column justify-content-center p-2">
+                            <h6 class="card-title mb-1">{{ product.name }}</h6>
+                            <p class="card-text text-muted">Rp {{ product.price|floatformat:0|intcomma }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted ms-3">Tidak ada data makanan.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-5 col-lg-5">
+        <div class="sticky-top" style="top: 1.5rem;">
+             {% include 'kasir_app/partials/cart_section.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('searchInput').addEventListener('keyup', function() {
+        const filterText = this.value.toLowerCase();
+        document.querySelectorAll('.product-card-wrapper').forEach(wrapper => {
+            const productName = wrapper.querySelector('.product-card').dataset.name;
+            if (productName.includes(filterText)) {
+                wrapper.style.display = '';
+            } else {
+                wrapper.style.display = 'none';
+            }
+        });
+    });
+
+    document.querySelectorAll('.product-card-wrapper').forEach((wrapper, index) => {
+        wrapper.classList.add('fade-in-up');
+        wrapper.style.animationDelay = `${index * 40}ms`;
+    });
+    
+    let cart = [];
+
+    window.updateCartUI = function() {
+        const cartItemsDiv = document.getElementById('cartItems');
+        const totalPriceSpan = document.getElementById('totalPrice');
+        let total = 0;
+        cartItemsDiv.innerHTML = '';
+        if (cart.length === 0) {
+            cartItemsDiv.innerHTML = '<p class="text-center text-muted mt-5">Keranjang kosong</p>';
+            totalPriceSpan.innerText = 'Rp 0';
+            return;
+        }
+        cart.forEach((item, index) => {
+            const itemPrice = parseFloat(item.price);
+            total += itemPrice * item.quantity;
+            cartItemsDiv.innerHTML += `<div class="d-flex justify-content-between align-items-center cart-item"><div><p class="mb-0 fw-bold">${item.name}</p><small class="text-muted">Rp ${itemPrice.toLocaleString('id-ID', {maximumFractionDigits: 0})}</small></div><div class="d-flex align-items-center quantity-controls"><button class="btn btn-sm btn-outline-success" onclick="changeQuantity(${index}, -1)">-</button><span class="mx-2">${item.quantity}</span><button class="btn btn-sm btn-outline-danger" onclick="changeQuantity(${index}, 1)">+</button></div></div>`;
+        });
+        totalPriceSpan.innerText = `Rp ${total.toLocaleString('id-ID', {maximumFractionDigits: 0})}`;
+    }
+
+    window.addToCart = function(id, name, price) {
+        const existingItem = cart.find(item => item.id === id);
+        if (existingItem) {
+            existingItem.quantity++;
+        } else {
+            cart.push({ id, name, price, quantity: 1 });
+        }
+        updateCartUI();
+    };
+
+    window.changeQuantity = function(index, change) {
+        cart[index].quantity += change;
+        if (cart[index].quantity <= 0) {
+            cart.splice(index, 1);
+        }
+        updateCartUI();
+    };
+    
+    window.processPayment = async function(paymentMethod) {
+        if (cart.length === 0) return Swal.fire({title: 'Keranjang Kosong', text: 'Silakan pilih produk terlebih dahulu.', icon: 'warning'});
+        const staffId = document.getElementById('staffSelect').value;
+        if (!staffId) return Swal.fire({title: 'Petugas Belum Dipilih', text: 'Silakan pilih nama petugas yang bertugas.', icon: 'warning'});
+        
+        const payload = { items: cart, orderType: document.querySelector('input[name="orderType"]:checked').value, paymentMethod: paymentMethod, staffId: staffId };
+        const response = await fetch("{% url 'create_order' %}", { method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'}, body: JSON.stringify(payload) });
+        const result = await response.json();
+
+        if (result.success) {
+            await Swal.fire({ title: 'Berhasil!', text: 'Pesanan telah berhasil dibuat.', icon: 'success', timer: 1500, showConfirmButton: false });
+            cart = []; updateCartUI();
+            Swal.fire({ title: 'Print Slip Pembayaran?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Cetak', cancelButtonText: 'Tidak' }).then((printResult) => {
+                if (printResult.isConfirmed) { printReceipt(payload); }
+            });
+        } else {
+            Swal.fire({ title: 'Gagal', text: 'Terjadi kesalahan saat membuat pesanan.', icon: 'error'});
+        }
+    };
+    
+    function printReceipt(orderData) {
+        const staffName = document.getElementById('staffSelect').options[document.getElementById('staffSelect').selectedIndex].text;
+        const now = new Date();
+        const formattedDate = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const formattedTime = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+        let total = 0;
+        let itemsHtml = '';
+        orderData.items.forEach(item => {
+            const itemPrice = parseFloat(item.price);
+            const itemTotal = itemPrice * item.quantity;
+            total += itemTotal;
+            const priceOptions = { maximumFractionDigits: 0 };
+            itemsHtml += `
+                <tr class="item">
+                    <td colspan="2">${item.name}</td>
+                </tr>
+                <tr class="item-detail">
+                    <td>${item.quantity} x ${itemPrice.toLocaleString('id-ID', priceOptions)}</td>
+                    <td class="text-right">${itemTotal.toLocaleString('id-ID', priceOptions)}</td>
+                </tr>
+            `;
+        });
+        const totalOptions = { maximumFractionDigits: 0 };
+
+        const styles = `
+            <style>
+                @page { size: auto; margin: 0mm; }
+                @media print {
+                    html, body { width: 280px; margin: 0 !important; padding: 0 !important; overflow: hidden; }
+                    .receipt { page-break-after: always; }
+                }
+                body { margin: 0; display: flex; justify-content: center; }
+                .receipt { width: 280px; padding: 10px; font-family: 'Courier New', monospace; font-size: 12px; }
+                .header, .footer { text-align: center; }
+                .header h1 { font-size: 18px; margin: 0; }
+                .header p { margin: 2px 0; font-size: 11px; }
+                .info { margin: 10px 0; border-top: 1px dashed; border-bottom: 1px dashed; padding: 8px 0; }
+                .info table { width: 100%; font-size: 11px; }
+                .items-table { width: 100%; border-collapse: collapse; }
+                .items-table .item td { padding-top: 5px; }
+                .items-table .item-detail td { padding-bottom: 5px; }
+                .summary { margin-top: 10px; border-top: 1px solid; padding-top: 8px; }
+                .summary table { width: 100%; font-weight: bold; font-size: 13px; }
+                .footer { margin-top: 10px; padding-top: 5px; border-top: 1px dashed; font-size: 11px; }
+                .text-right { text-align: right; }
+            </style>
+        `;
+
+        const receiptHtml = `
+            <html>
+                <head>
+                    <title>Struk Pembayaran</title>
+                    ${styles}
+                </head>
+                <body>
+                    <div class="receipt">
+                        <div class="header">
+                            <h1>Major Coffee</h1>
+                            <p>Jl. Pahlawan No. 123, Samarinda</p>
+                            <p>@majorcoffee.id</p>
+                        </div>
+                        <div class="info">
+                            <table>
+                                <tr><td>Kasir:</td><td class="text-right">${staffName}</td></tr>
+                                <tr><td>Tanggal:</td><td class="text-right">${formattedDate} ${formattedTime}</td></tr>
+                                <tr><td>Tipe:</td><td class="text-right">${orderData.orderType}</td></tr>
+                            </table>
+                        </div>
+                        <table class="items-table">
+                            ${itemsHtml}
+                        </table>
+                        <div class="summary">
+                            <table>
+                                <tr><td>TOTAL</td><td class="text-right">Rp ${total.toLocaleString('id-ID', totalOptions)}</td></tr>
+                                <tr><td>METODE</td><td class="text-right">${orderData.paymentMethod}</td></tr>
+                            </table>
+                        </div>
+                        <div class="footer">
+                            <p>Terima Kasih Atas Kunjungan Anda!</p>
+                        </div>
+                    </div>
+                </body>
+            </html>
+        `;
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(receiptHtml);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => { printWindow.print(); printWindow.close(); }, 250);
+    }
+});
+</script>
+{% endblock %}

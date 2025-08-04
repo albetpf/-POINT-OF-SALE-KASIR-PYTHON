@@ -1,0 +1,5 @@
+db.sqlite
+kasir_app/__pycache__/
+kasir_app/migrations/
+kasir_project/__pycache__/
+kasir_project/migrations/

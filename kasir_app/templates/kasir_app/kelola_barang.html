@@ -1,0 +1,168 @@
+{% extends 'kasir_app/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Kelola Barang</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h4 class="mb-0">Tambah / Edit Barang</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="barang-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="product_id" id="product_id">
+                    <div class="mb-3">
+                        <label for="name" class="form-label fw-medium">Nama Barang</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="price" class="form-label fw-medium">Harga</label>
+                        <input type="number" class="form-control" id="price" name="price">
+                    </div>
+                    <div class="mb-3">
+                        <label for="category" class="form-label fw-medium">Kategori</label>
+                        <select class="form-select" id="category" name="category" required>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}">
+                                {% if category.name == 'Bar' %}Minuman{% elif category.name == 'Kitchen' %}Makanan{% else %}{{ category.name }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Simpan</button>
+                    <a href="{% url 'kelola_barang' %}" class="btn btn-secondary">Batal</a>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header"><h4 class="mb-0">Daftar Minuman</h4></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover table-bordered table-kelola">
+                        <thead><tr><th>Nama</th><th>Harga</th><th class="aksi-column">Aksi</th></tr></thead>
+                        <tbody>
+                            {% for product in minuman_list %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td>Rp {{ product.price|floatformat:0|intcomma }}</td>
+                                <td class="aksi-column">
+                                    <button class="btn btn-sm btn-warning" onclick="editProduct('{{ product.id }}', '{{ product.name }}', '{{ product.price|floatformat:0 }}', '{{ product.category.id }}')">Edit</button>
+                                    <form method="POST" action="{% url 'hapus_barang' product.pk %}" style="display: inline;" class="delete-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center">Belum ada data minuman.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-header"><h4 class="mb-0">Daftar Makanan</h4></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover table-bordered table-kelola">
+                        <thead><tr><th>Nama</th><th>Harga</th><th class="aksi-column">Aksi</th></tr></thead>
+                        <tbody>
+                            {% for product in makanan_list %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td>Rp {{ product.price|floatformat:0|intcomma }}</td>
+                                <td class="aksi-column">
+                                    <button class="btn btn-sm btn-warning" onclick="editProduct('{{ product.id }}', '{{ product.name }}', '{{ product.price|floatformat:0 }}', '{{ product.category.id }}')">Edit</button>
+                                    <form method="POST" action="{% url 'hapus_barang' product.pk %}" style="display: inline;" class="delete-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center">Belum ada data makanan.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+    {% block extra_js %}
+    <script>
+    function editProduct(id, name, price, categoryId) {
+        document.getElementById('product_id').value = id;
+        document.getElementById('name').value = name;
+        document.getElementById('price').value = parseFloat(price);
+        document.getElementById('category').value = categoryId;
+        window.scrollTo(0, 0);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        const barangForm = document.getElementById('barang-form');
+        if (barangForm) {
+            barangForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                
+                Swal.fire({
+                    title: 'Simpan Barang?',
+                    text: "Pastikan data yang Anda masukkan sudah benar.",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: 'var(--dark-moss-green)',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Simpan',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        barangForm.submit();
+                    }
+                });
+            });
+        }
+
+        const deleteForms = document.querySelectorAll('.delete-form');
+        deleteForms.forEach(form => {
+            form.addEventListener('submit', function(event) {
+                event.preventDefault();
+                
+                Swal.fire({
+                    title: 'Hapus Barang?',
+                    text: "Barang yang dihapus tidak dapat dikembalikan!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Hapus',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit();
+                    }
+                });
+            });
+        });
+
+        const priceInput = document.getElementById('price');
+        if (priceInput) {
+            priceInput.addEventListener('keydown', function(event) {
+                if (event.key === '.' || event.key === ',') {
+                    event.preventDefault();
+                }
+            });
+        }
+    });
+    </script>
+    {% endblock %}
